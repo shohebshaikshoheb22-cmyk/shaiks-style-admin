@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#172b4d">
+<title>SHAIK'S STYLE | Admin Panel</title>
+<style>
+:root{--navy:#172b4d;--blue:#2874f0;--gold:#ffe500;--bg:#f3f5f9;--ink:#172337;--muted:#687386;--line:#e6eaf0;--white:#fff;--green:#168a4a;--red:#c43b3b}
+*{box-sizing:border-box}body{margin:0;font-family:Arial,Helvetica,sans-serif;background:var(--bg);color:var(--ink)}
+header{background:var(--navy);color:white;padding:16px 20px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.brand{font-size:20px;font-weight:900;letter-spacing:.3px}.brand small{display:block;color:#d9e4f6;font-size:10px;letter-spacing:2px;margin-top:4px}
+.admin-tag{font-size:12px;background:#ffffff18;border:1px solid #ffffff30;padding:8px 12px;border-radius:20px}
+main{max-width:1100px;margin:24px auto;padding:0 16px}
+.notice{background:#fff8d7;border:1px solid #f1df8a;color:#68550a;padding:12px 14px;border-radius:8px;font-size:13px;line-height:1.5;margin-bottom:18px}
+h1{font-size:26px;margin:0 0 6px}.sub{color:var(--muted);font-size:14px;margin:0 0 20px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:20px}
+.stat,.panel{background:white;border:1px solid var(--line);border-radius:10px;padding:16px}
+.stat span{display:block;color:var(--muted);font-size:12px}.stat strong{display:block;font-size:26px;margin-top:7px}
+.layout{display:grid;grid-template-columns: minmax(0,1fr) minmax(280px,.8fr);gap:16px;align-items:start}
+.panel h2{font-size:17px;margin:0 0 14px}.field{margin-bottom:12px}.field label{display:block;font-size:12px;font-weight:700;margin-bottom:6px}
+input,select,textarea{width:100%;padding:11px;border:1px solid #d8dee8;border-radius:6px;font:inherit;font-size:14px;background:#fff}
+textarea{min-height:75px;resize:vertical}
+button{border:0;border-radius:6px;padding:11px 14px;font-weight:700;cursor:pointer}
+.primary{background:var(--blue);color:white}.secondary{background:#eef2f8;color:var(--navy)}.danger{background:#fff0f0;color:var(--red)}
+.actions{display:flex;gap:8px;flex-wrap:wrap}.table-wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;min-width:460px}th,td{text-align:left;padding:11px 8px;border-bottom:1px solid var(--line);font-size:13px}th{color:var(--muted);font-size:11px;text-transform:uppercase}
+.empty{text-align:center;color:var(--muted);padding:22px 8px;font-size:13px}
+.status{display:inline-block;border-radius:20px;padding:4px 8px;background:#edf7f0;color:var(--green);font-size:11px;font-weight:700}
+.small{font-size:11px;color:var(--muted);line-height:1.5;margin-top:12px}
+footer{text-align:center;color:var(--muted);font-size:11px;padding:28px 10px}
+@media(max-width:720px){.stats{grid-template-columns:1fr 1fr}.layout{grid-template-columns:1fr}h1{font-size:23px}}
+@media(max-width:420px){.stats{grid-template-columns:1fr 1fr}.stat strong{font-size:22px}header{padding:14px}}
+</style>
+</head>
+<body>
+<header><div class="brand">SHAIK'S STYLE<small>ADMIN CONTROL PANEL</small></div><div class="admin-tag">ADMIN • DEMO VERSION</div></header>
+<main>
+<div class="notice"><strong>Demo version:</strong> This screen is not connected to Supabase yet. Products added here are saved only in this browser on this device. We will connect secure admin login and the live product database in the next stage.</div>
+<h1>Dashboard</h1><p class="sub">Manage your store products from one place.</p>
+<section class="stats">
+<div class="stat"><span>Total products on this device</span><strong id="total">0</strong></div>
+<div class="stat"><span>Categories used</span><strong id="categories">0</strong></div>
+<div class="stat"><span>Store status</span><strong style="font-size:17px;color:var(--green)">Website live</strong></div>
+</section>
+<div class="layout">
+<section class="panel">
+<h2>Add a product</h2>
+<form id="productForm">
+<div class="field"><label for="name">Product name</label><input id="name" required maxlength="80" placeholder="Example: Classic T-shirt"></div>
+<div class="field"><label for="category">Category</label><select id="category" required><option value="">Choose category</option><option>Fashion</option><option>Electronics</option><option>Home & Kitchen</option><option>Beauty & Personal Care</option><option>Footwear</option><option>Groceries</option><option>Books & Stationery</option><option>Sports & Fitness</option><option>Other</option></select></div>
+<div class="field"><label for="price">Price (₹)</label><input id="price" type="number" min="1" step="1" required placeholder="499"></div>
+<div class="field"><label for="image">Product image URL (optional)</label><input id="image" type="url" placeholder="https://example.com/photo.jpg"></div>
+<div class="field"><label for="description">Description (optional)</label><textarea id="description" maxlength="300" placeholder="Short product details"></textarea></div>
+<button class="primary" type="submit">Add product to demo list</button>
+</form>
+<p class="small">Please use sample product details only for this demo. Live customer-store syncing will be added after Supabase setup.</p>
+</section>
+<section class="panel">
+<h2>Product list</h2>
+<div class="table-wrap"><table><thead><tr><th>Product</th><th>Category</th><th>Price</th><th>Action</th></tr></thead><tbody id="productRows"><tr><td colspan="4" class="empty">No demo products added yet.</td></tr></tbody></table></div>
+<div class="actions" style="margin-top:12px"><button class="secondary" id="clearAll" type="button">Clear demo products</button></div>
+<p class="small">This list is stored in your browser's local storage. It does not update the live shopping website.</p>
+</section>
+</div>
+</main>
+<footer>SHAIK'S STYLE • Your Store, Your Control</footer>
+<script>
+const key='shaiksStyleAdminDemoProducts';
+const form=document.getElementById('productForm'), rows=document.getElementById('productRows');
+function getProducts(){try{return JSON.parse(localStorage.getItem(key)||'[]')}catch{return []}}
+function saveProducts(items){localStorage.setItem(key,JSON.stringify(items));render()}
+function render(){
+ const items=getProducts();
+ document.getElementById('total').textContent=items.length;
+ document.getElementById('categories').textContent=new Set(items.map(x=>x.category)).size;
+ rows.innerHTML='';
+ if(!items.length){rows.innerHTML='<tr><td colspan="4" class="empty">No demo products added yet.</td></tr>';return}
+ items.forEach((p,i)=>{
+  const tr=document.createElement('tr');
+  [p.name,p.category,'₹'+p.price].forEach(value=>{const td=document.createElement('td');td.textContent=value;tr.appendChild(td)});
+  const action=document.createElement('td'),btn=document.createElement('button');
+  btn.className='danger';btn.type='button';btn.textContent='Delete';btn.addEventListener('click',()=>{const current=getProducts();current.splice(i,1);saveProducts(current)});
+  action.appendChild(btn);tr.appendChild(action);rows.appendChild(tr);
+ });
+}
+form.addEventListener('submit',e=>{
+ e.preventDefault();
+ const items=getProducts();
+ items.push({name:document.getElementById('name').value.trim(),category:document.getElementById('category').value,price:document.getElementById('price').value,image:document.getElementById('image').value.trim(),description:document.getElementById('description').value.trim()});
+ saveProducts(items);form.reset();
+});
+document.getElementById('clearAll').addEventListener('click',()=>{if(confirm('Clear all demo products from this browser?'))saveProducts([])});
+render();
+</script>
+</body>
+</html>
