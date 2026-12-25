@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#172b4d">
+<title>SHAIK'S STYLE — Store Manager</title>
+<style>
+:root{--navy:#172b4d;--blue:#2874f0;--gold:#ffe500;--bg:#f3f5f9;--ink:#172337;--muted:#687386;--line:#e5e9f0;--white:#fff;--green:#168a4a;--red:#c43b3b}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:Arial,Helvetica,sans-serif}button,input,select,textarea{font:inherit}button{cursor:pointer;border:0;border-radius:7px;padding:10px 14px;font-weight:700}.top{background:var(--navy);color:#fff;padding:17px 20px;display:flex;align-items:center;justify-content:space-between;gap:12px}.brand{font-weight:900;font-size:21px;letter-spacing:.5px}.brand small{display:block;font-size:10px;color:#dce6f5;letter-spacing:2px;margin-top:4px}.topright{font-size:12px;color:#e6edf8}
+.wrap{max-width:1150px;margin:22px auto;padding:0 15px}.notice{background:#fff8d8;border:1px solid #efdf9b;color:#68550a;border-radius:9px;padding:12px 14px;font-size:13px;line-height:1.5;margin-bottom:17px}
+.tabs{display:flex;gap:7px;flex-wrap:wrap;margin:0 0 18px}.tab{background:#e9eef7;color:var(--navy)}.tab.active{background:var(--blue);color:#fff}
+.pagehead{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px}h1{font-size:25px;margin:0 0 5px}.muted{color:var(--muted);font-size:13px;margin:0}
+.primary{background:var(--blue);color:#fff}.secondary{background:#edf1f7;color:var(--navy)}.danger{background:#fff0f0;color:var(--red)}.gold{background:var(--gold);color:#172337}
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:17px}.card,.panel{background:#fff;border:1px solid var(--line);border-radius:10px;padding:16px}.card span{display:block;color:var(--muted);font-size:12px}.card strong{display:block;font-size:27px;margin-top:6px}.panel h2{font-size:17px;margin:0 0 15px}
+.product-list{display:grid;gap:10px}.product{background:#fff;border:1px solid var(--line);border-radius:9px;padding:12px;display:grid;grid-template-columns:76px 1fr auto;gap:12px;align-items:center}.thumb{width:76px;height:76px;background:#f1f3f6;border-radius:7px;display:flex;align-items:center;justify-content:center;overflow:hidden;color:#9aa3b2;font-size:11px}.thumb img{width:100%;height:100%;object-fit:cover}.pname{font-weight:700;font-size:14px;margin-bottom:5px}.pmeta{font-size:12px;color:var(--muted);line-height:1.5}.pactions{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.formgrid{display:grid;grid-template-columns:1fr 1fr;gap:13px}.field{margin-bottom:13px}.field.full{grid-column:1/-1}.field label{display:block;font-size:12px;font-weight:700;margin-bottom:6px}input[type=text],input[type=number],input[type=url],textarea,select{width:100%;padding:11px;border:1px solid #d7deea;border-radius:7px;background:#fff;font-size:14px}textarea{min-height:85px;resize:vertical}.checks{display:flex;gap:8px;flex-wrap:wrap}.check{display:flex;align-items:center;gap:5px;background:#f2f5fa;border-radius:6px;padding:7px 9px;font-size:12px}.check input{accent-color:var(--blue)}
+.preview{width:100%;max-height:180px;object-fit:contain;background:#f6f7fa;border:1px dashed #ccd3df;border-radius:7px;margin-top:8px}.hidden{display:none!important}.rowactions{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}.settings-note{font-size:12px;color:var(--muted);line-height:1.5}.empty{text-align:center;padding:28px 12px;color:var(--muted);background:#fff;border:1px dashed #cbd3df;border-radius:9px}
+footer{text-align:center;color:var(--muted);font-size:11px;padding:26px}
+@media(max-width:650px){.cards{grid-template-columns:1fr 1fr}.product{grid-template-columns:60px 1fr}.thumb{width:60px;height:60px}.pactions{grid-column:2;justify-content:flex-start}.formgrid{grid-template-columns:1fr}.field.full{grid-column:auto}.top{padding:14px}.brand{font-size:18px}}
+</style>
+</head>
+<body>
+<header class="top"><div class="brand">SHAIK'S STYLE<small>STORE MANAGER · YOUR STORE, YOUR CONTROL</small></div><div class="topright">ADMIN PANEL</div></header>
+<main class="wrap">
+<div class="notice"><b>Important — Demo storage:</b> Products and settings are saved in this browser on this device only. This version is not connected to Supabase and does not automatically sync to the live customer website. Use “Download Customer Website” after changes to create an updated customer-store HTML file.</div>
+<nav class="tabs">
+<button class="tab active" data-page="overview">Store Overview</button>
+<button class="tab" data-page="products">Products</button>
+<button class="tab" data-page="editor">Add / Edit Product</button>
+<button class="tab" data-page="settings">Store Settings</button>
+</nav>
+<section id="overview" class="page">
+<div class="pagehead"><div><h1>Store Overview</h1><p class="muted">A quick view of your store on this device.</p></div><button class="primary" id="overviewAdd">+ Add Product</button></div>
+<div class="cards"><div class="card"><span>Products</span><strong id="statProducts">0</strong></div><div class="card"><span>Categories</span><strong id="statCategories">0</strong></div><div class="card"><span>Available products</span><strong id="statAvailable">0</strong></div></div>
+<div class="panel"><h2>Store actions</h2><p class="muted">After changing products or prices, download a fresh customer website. The customer website is a separate HTML file.</p><div class="rowactions"><button class="gold" id="downloadTop">Download Customer Website</button><button class="secondary" id="goProducts">Manage Products</button></div></div>
+</section>
+<section id="products" class="page hidden">
+<div class="pagehead"><div><h1>Your Products</h1><p class="muted">Add, edit, or remove products.</p></div><button class="primary" id="productsAdd">+ Add Product</button></div>
+<div id="productList" class="product-list"></div>
+<div class="rowactions"><button class="gold" id="downloadBottom">Download Customer Website</button></div>
+</section>
+<section id="editor" class="page hidden">
+<div class="pagehead"><div><h1 id="editorTitle">Add / Edit Product</h1><p class="muted">Enter product details below.</p></div></div>
+<div class="panel">
+<form id="productForm">
+<input type="hidden" id="productId">
+<div class="formgrid">
+<div class="field"><label for="productName">Product Name *</label><input id="productName" type="text" required maxlength="90" placeholder="Example: Classic Cotton White T-Shirt"></div>
+<div class="field"><label for="productPrice">Price (₹) *</label><input id="productPrice" type="number" min="1" step="1" required placeholder="299"></div>
+<div class="field"><label for="productCategory">Category *</label><input id="productCategory" type="text" required maxlength="40" list="categoryOptions" placeholder="T-Shirts"><datalist id="categoryOptions"><option>T-Shirts</option><option>Shirts</option><option>Pants</option><option>Footwear</option><option>Electronics</option><option>Home & Kitchen</option><option>Beauty & Personal Care</option><option>Groceries</option><option>Books & Stationery</option><option>Sports & Fitness</option><option>Other</option></datalist></div>
+<div class="field"><label for="availability">Availability</label><select id="availability"><option value="available">Available</option><option value="unavailable">Unavailable</option></select></div>
+<div class="field full"><label>Sizes</label><div class="checks" id="sizeChecks"></div></div>
+<div class="field full"><label for="productDescription">Description</label><textarea id="productDescription" maxlength="500" placeholder="Comfortable everyday product."></textarea></div>
+<div class="field full"><label for="productPhoto">Product Photo</label><input id="productPhoto" type="file" accept="image/png,image/jpeg,image/webp"><div id="photoStatus" class="settings-note">JPG, PNG or WebP. Maximum 8 MB; image is resized before saving.</div><img id="photoPreview" class="preview hidden" alt="Product photo preview"></div>
+</div>
+<div class="rowactions"><button class="primary" type="submit">Save Product</button><button class="secondary" type="button" id="cancelEdit">Cancel</button></div>
+</form>
+</div>
+</section>
+<section id="settings" class="page hidden">
+<div class="pagehead"><div><h1>Store Settings</h1><p class="muted">Change the basic details shown on the customer website.</p></div></div>
+<div class="panel"><form id="settingsForm">
+<div class="field"><label for="storeName">Store Name</label><input id="storeName" type="text" maxlength="60" value="SHAIK'S STYLE"></div>
+<div class="field"><label for="storeTagline">Tagline</label><input id="storeTagline" type="text" maxlength="100" value="Your Store, Your Style"></div>
+<div class="field"><label for="contact">Contact / WhatsApp number (optional)</label><input id="contact" type="text" maxlength="25" placeholder="Enter your store contact number"></div>
+<div class="field"><label for="currency">Currency</label><select id="currency"><option value="₹">Indian Rupee (₹)</option></select></div>
+<button class="primary" type="submit">Save Store Settings</button>
+</form><p class="settings-note">These settings are stored in this browser and included in the customer website download.</p></div>
+</section>
+</main>
+<footer>SHAIK'S STYLE · Store Manager</footer>
+<script>
+const STORE_KEY='shaiksStyleManagerProducts_v2',SETTINGS_KEY='shaiksStyleManagerSettings_v2';
+const sizes=['S','M','L','XL','XXL','28','30','32','34','36','Free Size'];
+let currentPhoto='';
+const $=id=>document.getElementById(id);
+function products(){try{let saved=localStorage.getItem(STORE_KEY);if(saved!==null)return JSON.parse(saved);let samples=[{id:'sample-1',name:'Classic Cotton White T-Shirt',price:299,category:'T-Shirts',availability:'available',sizes:['S','M','L','XL'],description:'Comfortable everyday cotton T-shirt.',photo:''},{id:'sample-2',name:'Oversized Black T-Shirt',price:599,category:'T-Shirts',availability:'available',sizes:['M','L','XL'],description:'',photo:''},{id:'sample-3',name:'Casual Printed Shirt',price:799,category:'Shirts',availability:'available',sizes:['S','M','L','XL'],description:'',photo:''},{id:'sample-4',name:"Men's Slim Fit Cargo Pant",price:999,category:'Pants',availability:'available',sizes:['28','30','32','34'],description:'',photo:''},{id:'sample-5',name:'Shirt',price:299,category:'Shirts',availability:'available',sizes:['S','M','L'],description:'',photo:''}];localStorage.setItem(STORE_KEY,JSON.stringify(samples));return samples}catch(e){return []}}
+function settings(){try{return JSON.parse(localStorage.getItem(SETTINGS_KEY)||'{}')}catch(e){return {}}}
+function saveProducts(list){localStorage.setItem(STORE_KEY,JSON.stringify(list));render()}
+function showPage(name){document.querySelectorAll('.page').forEach(p=>p.classList.toggle('hidden',p.id!==name));document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('active',t.dataset.page===name));if(name==='products')renderList();if(name==='overview')renderStats();window.scrollTo(0,0)}
+document.querySelectorAll('.tab').forEach(t=>t.addEventListener('click',()=>showPage(t.dataset.page)));
+function renderStats(){let p=products();$('statProducts').textContent=p.length;$('statCategories').textContent=new Set(p.map(x=>x.category.trim().toLowerCase()).filter(Boolean)).size;$('statAvailable').textContent=p.filter(x=>x.availability==='available').length}
+function renderList(){let list=products(),root=$('productList');root.innerHTML='';if(!list.length){root.innerHTML='<div class="empty">No products added yet. Tap “Add Product” to create your first product.</div>';return}
+list.forEach(p=>{let el=document.createElement('article');el.className='product';let thumb=document.createElement('div');thumb.className='thumb';if(p.photo){let img=document.createElement('img');img.src=p.photo;img.alt='';thumb.appendChild(img)}else thumb.textContent='No photo';let info=document.createElement('div');let name=document.createElement('div');name.className='pname';name.textContent=p.name;let meta=document.createElement('div');meta.className='pmeta';meta.textContent='₹'+p.price+' · '+p.category+' · '+(p.availability==='available'?'available':'unavailable')+(p.sizes&&p.sizes.length?' · Sizes: '+p.sizes.join(', '):'');info.append(name,meta);let actions=document.createElement('div');actions.className='pactions';let edit=document.createElement('button');edit.className='secondary';edit.textContent='Edit';edit.onclick=()=>editProduct(p.id);let del=document.createElement('button');del.className='danger';del.textContent='Delete';del.onclick=()=>{if(confirm('Delete '+p.name+'?'))saveProducts(products().filter(x=>x.id!==p.id))};actions.append(edit,del);el.append(thumb,info,actions);root.appendChild(el)})}
+function render(){renderStats();renderList()}
+function buildSizeChecks(selected=[]){$('sizeChecks').innerHTML='';sizes.forEach(s=>{let label=document.createElement('label');label.className='check';let cb=document.createElement('input');cb.type='checkbox';cb.value=s;cb.checked=selected.includes(s);label.append(cb,document.createTextNode(s));$('sizeChecks').appendChild(label)})}
+function resetForm(){ $('productForm').reset();$('productId').value='';currentPhoto='';$('photoPreview').src='';$('photoPreview').classList.add('hidden');$('photoStatus').textContent='JPG, PNG or WebP. Maximum 8 MB; image is resized before saving.';$('editorTitle').textContent='Add Product';buildSizeChecks()}
+function addProduct(){resetForm();showPage('editor')}
+function editProduct(id){let p=products().find(x=>x.id===id);if(!p)return;resetForm();$('productId').value=p.id;$('productName').value=p.name;$('productPrice').value=p.price;$('productCategory').value=p.category;$('availability').value=p.availability;$('productDescription').value=p.description||'';currentPhoto=p.photo||'';buildSizeChecks(p.sizes||[]);if(currentPhoto){$('photoPreview').src=currentPhoto;$('photoPreview').classList.remove('hidden');$('photoStatus').textContent='Current product photo is saved.'}$('editorTitle').textContent='Edit Product';showPage('editor')}
+$('productPhoto').addEventListener('change',e=>{let f=e.target.files[0];if(!f)return;if(f.size>8*1024*1024){alert('Image must be 8 MB or smaller.');e.target.value='';return}if(!['image/jpeg','image/png','image/webp'].includes(f.type)){alert('Choose JPG, PNG or WebP.');e.target.value='';return}let reader=new FileReader();reader.onload=()=>{let img=new Image();img.onload=()=>{let canvas=document.createElement('canvas'),max=900,scale=Math.min(1,max/Math.max(img.width,img.height));canvas.width=Math.round(img.width*scale);canvas.height=Math.round(img.height*scale);canvas.getContext('2d').drawImage(img,0,0,canvas.width,canvas.height);currentPhoto=canvas.toDataURL('image/jpeg',.78);$('photoPreview').src=currentPhoto;$('photoPreview').classList.remove('hidden');$('photoStatus').textContent='Photo ready. Resized for browser storage.'};img.src=reader.result};reader.readAsDataURL(f)});
+$('productForm').addEventListener('submit',e=>{e.preventDefault();let list=products(),id=$('productId').value||String(Date.now());let item={id,name:$('productName').value.trim(),price:Number($('productPrice').value),category:$('productCategory').value.trim(),availability:$('availability').value,sizes:[...$('sizeChecks').querySelectorAll('input:checked')].map(x=>x.value),description:$('productDescription').value.trim(),photo:currentPhoto};if(!item.name||!item.category||item.price<=0){alert('Please complete required fields.');return}let index=list.findIndex(x=>x.id===id);if(index>=0)list[index]=item;else list.unshift(item);saveProducts(list);alert('Product saved in this browser.');showPage('products')});
+$('cancelEdit').onclick=()=>showPage('products');$('overviewAdd').onclick=addProduct;$('productsAdd').onclick=addProduct;$('goProducts').onclick=()=>showPage('products');
+function escapeHTML(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function downloadCustomer(){let p=products(),s=settings(),storeName=s.name||"SHAIK'S STYLE",tag=s.tagline||'Your Store, Your Style';let cards=p.map(x=>`<article class="item"><div class="pic">${x.photo?`<img src="${x.photo}" alt="${escapeHTML(x.name)}">`:'<span>Product</span>'}</div><h3>${escapeHTML(x.name)}</h3><p class="category">${escapeHTML(x.category)}${x.sizes&&x.sizes.length?' · Sizes: '+escapeHTML(x.sizes.join(', ')):''}</p><strong>₹${Number(x.price).toLocaleString('en-IN')}</strong><p>${escapeHTML(x.description||'')}</p><span class="stock ${x.availability==='available'?'yes':'no'}">${x.availability==='available'?'Available':'Currently unavailable'}</span></article>`).join('');let customer=`<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapeHTML(storeName)} | Online Store</title><style>*{box-sizing:border-box}body{margin:0;font-family:Arial,sans-serif;background:#f1f3f6;color:#172337}.head{background:#172b4d;color:white;padding:22px max(16px,calc((100% - 1100px)/2))}.head h1{margin:0;font-size:25px}.head p{margin:5px 0 0;color:#dce6f5}.wrap{max-width:1100px;margin:22px auto;padding:0 14px}.intro{background:#fff;padding:17px;border-radius:9px;margin-bottom:16px}.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:13px}.item{background:white;padding:12px;border-radius:9px;border:1px solid #e5e9f0}.pic{height:175px;background:#f5f6f8;border-radius:6px;display:flex;align-items:center;justify-content:center;overflow:hidden;color:#8a93a2}.pic img{width:100%;height:100%;object-fit:contain}.item h3{font-size:15px;margin:12px 0 5px}.item p{font-size:12px;color:#687386;line-height:1.4}.item strong{font-size:17px}.category{margin:0 0 8px}.stock{display:inline-block;font-size:11px;padding:5px 8px;border-radius:20px;margin-top:8px}.yes{background:#eaf7ee;color:#168a4a}.no{background:#fff0f0;color:#c43b3b}.empty{text-align:center;background:white;padding:30px;border-radius:9px;color:#687386}@media(max-width:800px){.grid{grid-template-columns:repeat(3,1fr)}}@media(max-width:580px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.pic{height:140px}}@media(max-width:360px){.grid{grid-template-columns:1fr}}</style></head><body><header class="head"><h1>${escapeHTML(storeName)}</h1><p>${escapeHTML(tag)}</p></header><main class="wrap"><section class="intro"><h2>Explore our products</h2><p>Browse the products available in our store.</p></section><section class="grid">${cards||'<div class="empty">Products will be added soon.</div>'}</section></main></body></html>`;let blob=new Blob([customer],{type:'text/html'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='shaiks-style-customer-store.html';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);alert('Customer website HTML downloaded. It is a separate file and must be uploaded to the customer website repository to publish the update.')}
+$('downloadTop').onclick=downloadCustomer;$('downloadBottom').onclick=downloadCustomer;
+$('settingsForm').addEventListener('submit',e=>{e.preventDefault();localStorage.setItem(SETTINGS_KEY,JSON.stringify({name:$('storeName').value.trim(),tagline:$('storeTagline').value.trim(),contact:$('contact').value.trim(),currency:$('currency').value}));alert('Store settings saved in this browser.')});
+let saved=settings();if(saved.name)$('storeName').value=saved.name;if(saved.tagline)$('storeTagline').value=saved.tagline;if(saved.contact)$('contact').value=saved.contact;buildSizeChecks();render();
+</script>
+</body>
+</html>
