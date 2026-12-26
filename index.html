@@ -23,7 +23,25 @@ footer{text-align:center;color:var(--muted);font-size:11px;padding:26px}
 </head>
 <body>
 <header class="top"><div class="brand">SHAIK'S STYLE<small>STORE MANAGER · YOUR STORE, YOUR CONTROL</small></div><div class="topright">ADMIN PANEL</div></header>
-<main class="wrap">
+  
+<section id="loginScreen" style="max-width:420px;margin:65px auto;padding:25px;background:white;border:1px solid #e5e9f0;border-radius:12px">
+  <h1 style="color:#172b4d">Admin Login</h1>
+  <p style="color:#687386;font-size:13px">SHAIK'S STYLE — Store Manager</p>
+
+  <div style="margin-top:22px">
+    <label>Email Address</label>
+    <input id="adminEmail" type="email" placeholder="Enter admin email" style="width:100%;padding:12px;margin-top:7px;border:1px solid #d7deea;border-radius:7px">
+  </div>
+
+  <div style="margin-top:15px">
+    <label>Password</label>
+    <input id="adminPassword" type="password" placeholder="Enter password" style="width:100%;padding:12px;margin-top:7px;border:1px solid #d7deea;border-radius:7px">
+  </div>
+
+  <button id="loginButton" class="primary" style="width:100%;margin-top:20px">Login</button>
+  <p id="loginMessage" style="font-size:13px;color:#c43b3b"></p>
+</section>
+<main class="wrap hidden" id="adminPanel">
 <div class="notice"><b>Important — Demo storage:</b> Products and settings are saved in this browser on this device only. This version is not connected to Supabase and does not automatically sync to the live customer website. Use “Download Customer Website” after changes to create an updated customer-store HTML file.</div>
 <nav class="tabs">
 <button class="tab active" data-page="overview">Store Overview</button>
@@ -72,6 +90,13 @@ footer{text-align:center;color:var(--muted);font-size:11px;padding:26px}
 </main>
 <footer>SHAIK'S STYLE · Store Manager</footer>
 <script>
+  const SUPABASE_URL = "https://rqljsgzjczefxmslizku.supabase.co";
+const SUPABASE_KEY = "sb_publishable_ebfpiB5gfMpNuLQDyEqEHQ_sXT9T6Qf";
+
+const db = window.supabase.createClient(
+  SUPABASE_URL,
+  SUPABASE_KEY
+);
 const STORE_KEY='shaiksStyleManagerProducts_v2',SETTINGS_KEY='shaiksStyleManagerSettings_v2';
 const sizes=['S','M','L','XL','XXL','28','30','32','34','36','Free Size'];
 let currentPhoto='';
