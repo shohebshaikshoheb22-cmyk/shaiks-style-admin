@@ -51,7 +51,27 @@ footer{text-align:center;color:var(--muted);font-size:11px;padding:26px}
   <button id="loginButton" class="primary" style="width:100%;margin-top:20px">Login</button>
 
   <p id="loginMessage" style="font-size:13px;color:#c43b3b"></p>
+  <button id="forgotPasswordButton" class="secondary" style="width:100%;margin-top:10px">
+  Forgot Password?
+  </button>
 </section>
+  <section id="resetPasswordScreen" class="hidden" style="max-width:420px;margin:65px auto;padding:25px;background:white;border:1px solid #e5e9f0;border-radius:12px">
+
+  <h1 style="color:#172b4d">Reset Password</h1>
+  <p>Choose your new admin password.</p>
+
+  <label>New Password</label>
+  <input id="newPassword" type="password" placeholder="Enter new password" style="width:100%;padding:12px;margin-top:7px">
+
+  <label style="display:block;margin-top:15px">Confirm Password</label>
+  <input id="confirmPassword" type="password" placeholder="Confirm new password" style="width:100%;padding:12px;margin-top:7px">
+
+  <button id="updatePasswordButton" class="primary" style="width:100%;margin-top:20px">
+    Update Password
+  </button>
+
+  <p id="resetMessage"></p>
+  </section>
 <main class="wrap hidden" id="adminPanel">
 <div class="notice"><b>Important — Demo storage:</b> Products and settings are saved in this browser on this device only. This version is not connected to Supabase and does not automatically sync to the live customer website. Use “Download Customer Website” after changes to create an updated customer-store HTML file.</div>
 <nav class="tabs">
@@ -114,6 +134,11 @@ const loginScreen = document.getElementById('loginScreen');
 const adminPanel = document.getElementById('adminPanel');
 const loginButton = document.getElementById('loginButton');
 const loginMessage = document.getElementById('loginMessage');
+  const resetPasswordScreen = document.getElementById('resetPasswordScreen');
+const resetMessage = document.getElementById('resetMessage');
+const updatePasswordButton = document.getElementById('updatePasswordButton');
+
+let recoveryMode = false;
 
 
 async function checkAdminSession() {
@@ -161,6 +186,62 @@ loginButton.addEventListener('click', async () => {
   loginMessage.textContent = '';
   await checkAdminSession();
 });
+  // FORGOT PASSWORD
+const forgotPasswordButton = document.getElementById('forgotPasswordButton');
+
+forgotPasswordButton.addEventListener('click', async () => {
+  const email = document.getElementById('adminEmail').value.trim();
+
+  if (!email) {
+    loginMessage.textContent = 'Please enter your email first.';
+    return;
+  }
+
+  loginMessage.textContent = 'Sending reset link...';
+
+  const { error } = await db.auth.resetPasswordForEmail(email, {
+    redirectTo: 'https://shohebshaikshoheb22-cmyk.github.io/shaiks-style-admin/'
+  });
+
+  if (error) {
+    loginMessage.textContent = error.message;
+  } else {
+    loginMessage.textContent = 'Reset link sent! Check your email.';
+  }
+});
+  // UPDATE ADMIN PASSWORD
+updatePasswordButton.addEventListener('click', async () => {
+  const password = document.getElementById('newPassword').value;
+  const confirmPassword = document.getElementById('confirmPassword').value;
+
+  if (password.length < 6) {
+    resetMessage.textContent = 'Password must be at least 6 characters.';
+    return;
+  }
+
+  if (password !== confirmPassword) {
+    resetMessage.textContent = 'Passwords do not match.';
+    return;
+  }
+
+  resetMessage.textContent = 'Updating password...';
+
+  const { error } = await db.auth.updateUser({
+    password: password
+  });
+
+  if (error) {
+    resetMessage.textContent = error.message;
+    return;
+  }
+
+  resetMessage.textContent = 'Password updated successfully!';
+
+  await db.auth.signOut();
+
+  resetPasswordScreen.classList.add('hidden');
+  loginScreen.classList.remove('hidden');
+});
 // ADMIN LOGOUT
 const logoutButton = document.getElementById('logoutButton');
 
@@ -172,10 +253,21 @@ logoutButton.addEventListener('click', async () => {
   }
 });
 db.auth.onAuthStateChange((event, session) => {
+
+  if (event === 'PASSWORD_RECOVERY') {
+    recoveryMode = true;
+    loginScreen.classList.add('hidden');
+    adminPanel.classList.add('hidden');
+    resetPasswordScreen.classList.remove('hidden');
+    return;
+  }
+
   if (event === 'SIGNED_OUT' || !session) {
     loginScreen.classList.remove('hidden');
     adminPanel.classList.add('hidden');
+    resetPasswordScreen.classList.add('hidden');
   }
+
 });
 
 checkAdminSession();
