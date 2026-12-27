@@ -22,16 +22,17 @@ footer{text-align:center;color:var(--muted);font-size:11px;padding:26px}
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 <body>
-<header class="top"><div class="brand">SHAIK'S STYLE<small>STORE MANAGER · YOUR STORE, YOUR CONTROL</small></div><div class="topright">ADMIN PANEL</div></header>
-  
-<section id="loginScreen" style="max-width:420px;margin:65px auto;padding:25px;background:white;border:1px solid #e5e9f0;border-radius:12px">
-  <h1 style="color:#172b4d">Admin Login</h1>
-  <p style="color:#687386;font-size:13px">SHAIK'S STYLE — Store Manager</p>
-
-  <div style="margin-top:22px">
-    <label>Email Address</label>
-    <input id="adminEmail" type="email" placeholder="Enter admin email" style="width:100%;padding:12px;margin-top:7px;border:1px solid #d7deea;border-radius:7px">
+<header class="top">
+  <div class="brand">
+    SHAIK'S STYLE
+    <small>STORE MANAGER · YOUR STORE, YOUR CONTROL</small>
   </div>
+
+  <div style="display:flex;align-items:center;gap:10px">
+    <div class="topright">ADMIN PANEL</div>
+    <button id="logoutButton" class="gold">Logout</button>
+  </div>
+</header>
 
   <div style="margin-top:15px">
     <label>Password</label>
@@ -98,6 +99,76 @@ const db = window.supabase.createClient(
   SUPABASE_KEY
 );
 const STORE_KEY='shaiksStyleManagerProducts_v2',SETTINGS_KEY='shaiksStyleManagerSettings_v2';
+  // ADMIN LOGIN
+const loginScreen = document.getElementById('loginScreen');
+const adminPanel = document.getElementById('adminPanel');
+const loginButton = document.getElementById('loginButton');
+const loginMessage = document.getElementById('loginMessage');
+
+
+async function checkAdminSession() {
+  const { data: { session } } = await db.auth.getSession();
+
+  if (!session) {
+    loginScreen.classList.remove('hidden');
+    adminPanel.classList.add('hidden');
+    return;
+  }
+
+  // Verify authorized admin
+  const { data: isAdmin, error } = await db.rpc('is_store_admin');
+
+  if (error || isAdmin !== true) {
+    await db.auth.signOut();
+    loginScreen.classList.remove('hidden');
+    adminPanel.classList.add('hidden');
+    loginMessage.textContent = 'Admin access denied.';
+    return;
+  }
+
+  loginScreen.classList.add('hidden');
+  adminPanel.classList.remove('hidden');
+  loginMessage.textContent = '';
+}
+
+
+loginButton.addEventListener('click', async () => {
+  const email = document.getElementById('adminEmail').value.trim();
+  const password = document.getElementById('adminPassword').value;
+
+  loginMessage.textContent = 'Please wait...';
+
+  const { error } = await db.auth.signInWithPassword({
+    email,
+    password
+  });
+
+  if (error) {
+    loginMessage.textContent = error.message;
+    return;
+  }
+
+  loginMessage.textContent = '';
+  await checkAdminSession();
+});
+// ADMIN LOGOUT
+const logoutButton = document.getElementById('logoutButton');
+
+logoutButton.addEventListener('click', async () => {
+  const { error } = await db.auth.signOut();
+
+  if (error) {
+    alert(error.message);
+  }
+});
+db.auth.onAuthStateChange((event, session) => {
+  if (event === 'SIGNED_OUT' || !session) {
+    loginScreen.classList.remove('hidden');
+    adminPanel.classList.add('hidden');
+  }
+});
+
+checkAdminSession();
 const sizes=['S','M','L','XL','XXL','28','30','32','34','36','Free Size'];
 let currentPhoto='';
 const $=id=>document.getElementById(id);
