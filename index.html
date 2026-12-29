@@ -75,8 +75,7 @@ footer{text-align:center;color:var(--muted);font-size:11px;padding:26px}
 <body>
 
 <header class="top">
-  <div class="brand">
-    SHAIK'S STYLE
+  <div class="brand">SHAIK'S STYLE
     <small>STORE MANAGER · YOUR STORE, YOUR CONTROL</small>
   </div>
   <div style="display:flex;align-items:center;gap:10px">
@@ -114,7 +113,8 @@ footer{text-align:center;color:var(--muted);font-size:11px;padding:26px}
 
 <main class="wrap hidden" id="adminPanel">
   <div class="notice">
-    <b>Live Database:</b> Products are stored in your Supabase database. Changes made here are saved online. The customer website download is still a separate HTML file and must be published separately.
+    <b>Live Database + Image Storage:</b>
+    Products are saved in Supabase. Product photos are uploaded to Supabase Storage.
   </div>
 
   <nav class="tabs">
@@ -136,7 +136,7 @@ footer{text-align:center;color:var(--muted);font-size:11px;padding:26px}
     </div>
     <div class="panel">
       <h2>Store actions</h2>
-      <p class="muted">Manage your products and download an updated customer website.</p>
+      <p class="muted">Manage products and download a customer website copy.</p>
       <div class="rowactions">
         <button class="gold" id="downloadTop">Download Customer Website</button>
         <button class="secondary" id="goProducts">Manage Products</button>
@@ -202,7 +202,7 @@ footer{text-align:center;color:var(--muted);font-size:11px;padding:26px}
           <div class="field full">
             <label for="productPhoto">Product Photo</label>
             <input id="productPhoto" type="file" accept="image/png,image/jpeg,image/webp">
-            <div id="photoStatus" class="settings-note">JPG, PNG or WebP. Maximum 8 MB; image is resized before saving.</div>
+            <div id="photoStatus" class="settings-note">JPG, PNG or WebP. Maximum 5 MB. Photo is resized before upload.</div>
             <img id="photoPreview" class="preview hidden" alt="Product photo preview">
             <button type="button" class="secondary" id="removePhoto" style="margin-top:8px">Remove Photo</button>
           </div>
@@ -253,7 +253,8 @@ footer{text-align:center;color:var(--muted);font-size:11px;padding:26px}
 
 /* SUPABASE CONNECTION */
 const SUPABASE_URL = "https://rqljsgzjczefxmslizku.supabase.co";
-const SUPABASE_KEY = "sb_publishable_ebfpiB5gfMpNuLQDyEqEHQ_sXT9T6Qf";
+const SUPABASE_KEY = "sb_publishable_ebfpiB5gfMpNuLQDyEHQ_sXT9T6Qf";
+const STORAGE_BUCKET = "product-images";
 const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
 const SETTINGS_KEY = "shaiksStyleManagerSettings_v3";
@@ -261,11 +262,12 @@ const $ = id => document.getElementById(id);
 
 let productCache = [];
 let currentPhoto = "";
+let pendingPhotoBlob = null;
+let photoRemoved = false;
 let loadingProducts = false;
 
 const sizes = ["S","M","L","XL","XXL","28","30","32","34","36","Free Size"];
 
-/* STATUS MESSAGE */
 function message(id, text, type="") {
   const el = $(id);
   if (!el) return;
@@ -273,21 +275,85 @@ function message(id, text, type="") {
   el.className = "status " + type;
 }
 
+/* STORAGE HELPERS */
+function storagePathFromURL(publicURL) {
+  if (!publicURL) return null;
+
+  try {
+    const url = new URL(publicURL);
+    const marker = "/storage/v1/object/public/" + STORAGE_BUCKET + "/";
+    const position = url.pathname.indexOf(marker);
+
+    if (position === -1) return null;
+
+    return decodeURIComponent(
+      url.pathname.substring(position + marker.length)
+    );
+  } catch {
+    return null;
+  }
+}
+
+async function deleteStoredPhoto(publicURL) {
+  const path = storagePathFromURL(publicURL);
+  if (!path) return;
+
+  const {error} = await db.storage
+    .from(STORAGE_BUCKET)
+    .remove([path]);
+
+  if (error) {
+    console.warn("Old photo cleanup failed:", error.message);
+  }
+}
+
+async function uploadProductPhoto(blob) {
+  const uniqueName =
+    "products/" + Date.now() + "-" +
+    crypto.randomUUID() + ".jpg";
+
+  const {data, error} = await db.storage
+    .from(STORAGE_BUCKET)
+    .upload(uniqueName, blob, {
+      contentType: "image/jpeg",
+      upsert: false,
+      cacheControl: "3600"
+    });
+
+  if (error) throw error;
+
+  const {data:publicData} = db.storage
+    .from(STORAGE_BUCKET)
+    .getPublicUrl(data.path);
+
+  if (!publicData || !publicData.publicUrl) {
+    throw new Error("Could not create the public image URL.");
+  }
+
+  return publicData.publicUrl;
+}
+
 /* AUTHENTICATION */
 async function verifyAdmin() {
-  const {data:{session}, error:sessionError} = await db.auth.getSession();
+  const {data:{session}, error:sessionError} =
+    await db.auth.getSession();
 
   if (sessionError || !session) {
     showLogin();
     return false;
   }
 
-  const {data:isAdmin, error} = await db.rpc("is_store_admin");
+  const {data:isAdmin, error} =
+    await db.rpc("is_store_admin");
 
   if (error || isAdmin !== true) {
     await db.auth.signOut();
     showLogin();
-    message("loginMessage", "Admin access denied. Check your admin permission.", "error");
+    message(
+      "loginMessage",
+      "Admin access denied. Check your admin permission.",
+      "error"
+    );
     return false;
   }
 
@@ -312,23 +378,22 @@ $("loginButton").addEventListener("click", async () => {
   const password = $("adminPassword").value;
 
   if (!email || !password) {
-    message("loginMessage", "Enter your email and password.", "error");
+    message("loginMessage","Enter your email and password.","error");
     return;
   }
 
   $("loginButton").disabled = true;
-  message("loginMessage", "Please wait...");
+  message("loginMessage","Please wait...");
 
-  const {error} = await db.auth.signInWithPassword({email, password});
+  const {error} = await db.auth.signInWithPassword({email,password});
 
   $("loginButton").disabled = false;
 
   if (error) {
-    message("loginMessage", error.message, "error");
+    message("loginMessage",error.message,"error");
     return;
   }
 
-  message("loginMessage", "Login successful.", "success");
   await verifyAdmin();
 });
 
@@ -341,20 +406,21 @@ $("forgotPasswordButton").addEventListener("click", async () => {
   const email = $("adminEmail").value.trim();
 
   if (!email) {
-    message("loginMessage", "Please enter your email first.", "error");
+    message("loginMessage","Please enter your email first.","error");
     return;
   }
 
-  message("loginMessage", "Sending reset link...");
+  message("loginMessage","Sending reset link...");
 
-  const {error} = await db.auth.resetPasswordForEmail(email, {
-    redirectTo: "https://shohebshaikshoheb22-cmyk.github.io/shaiks-style-admin/"
+  const {error} = await db.auth.resetPasswordForEmail(email,{
+    redirectTo:
+      "https://shohebshaikshoheb22-cmyk.github.io/shaiks-style-admin/"
   });
 
   if (error) {
-    message("loginMessage", error.message, "error");
+    message("loginMessage",error.message,"error");
   } else {
-    message("loginMessage", "Reset link sent! Check your email.", "success");
+    message("loginMessage","Reset link sent! Check your email.","success");
   }
 });
 
@@ -364,28 +430,28 @@ $("updatePasswordButton").addEventListener("click", async () => {
   const confirmPassword = $("confirmPassword").value;
 
   if (password.length < 6) {
-    message("resetMessage", "Password must be at least 6 characters.", "error");
+    message("resetMessage","Password must be at least 6 characters.","error");
     return;
   }
 
   if (password !== confirmPassword) {
-    message("resetMessage", "Passwords do not match.", "error");
+    message("resetMessage","Passwords do not match.","error");
     return;
   }
 
   $("updatePasswordButton").disabled = true;
-  message("resetMessage", "Updating password...");
+  message("resetMessage","Updating password...");
 
   const {error} = await db.auth.updateUser({password});
 
   $("updatePasswordButton").disabled = false;
 
   if (error) {
-    message("resetMessage", error.message, "error");
+    message("resetMessage",error.message,"error");
     return;
   }
 
-  message("resetMessage", "Password updated successfully!", "success");
+  message("resetMessage","Password updated successfully!","success");
   await db.auth.signOut();
   showLogin();
 });
@@ -409,55 +475,70 @@ $("logoutButton").addEventListener("click", async () => {
   else showLogin();
 });
 
-/* DATABASE: LOAD PRODUCTS */
+/* LOAD PRODUCTS */
 async function loadProducts() {
   if (loadingProducts) return;
   loadingProducts = true;
 
-  $("productList").innerHTML = '<div class="empty">Loading products from database...</div>';
+  $("productList").innerHTML =
+    '<div class="empty">Loading products from database...</div>';
 
-  const {data, error} = await db
+  const {data,error} = await db
     .from("products")
     .select("*")
-    .order("id", {ascending:false});
+    .order("id",{ascending:false});
 
   loadingProducts = false;
 
   if (error) {
-    $("productList").innerHTML = '<div class="empty">Could not load products.</div>';
-    message("overviewMessage", "Database error: " + error.message, "error");
+    $("productList").innerHTML =
+      '<div class="empty">Could not load products.</div>';
+    message("overviewMessage","Database error: " + error.message,"error");
     return;
   }
 
   productCache = (data || []).map(normalizeProduct);
   render();
-  message("overviewMessage", "Products loaded successfully.", "success");
+  message("overviewMessage","Products loaded successfully.","success");
 }
 
-/* DATABASE PRODUCT FORMAT */
 function normalizeProduct(p) {
   return {
-    id: p.id,
-    name: p.name || "",
-    price: Number(p.price || 0),
-    category: p.category || "",
-    availability: p.availability === "Available" ? "Available" : "Unavailable",
-    sizes: Array.isArray(p.sizes) ? p.sizes : [],
-    description: p.description || "",
-    photo: p.image_url || ""
+    id:p.id,
+    name:p.name || "",
+    price:Number(p.price || 0),
+    category:p.category || "",
+    availability:p.availability === "Available" ? "Available" : "Unavailable",
+    sizes:Array.isArray(p.sizes) ? p.sizes : [],
+    description:p.description || "",
+    photo:p.image_url || ""
   };
 }
 
-/* DATABASE: SAVE PRODUCT */
+/* SAVE PRODUCT AND PHOTO */
 async function saveProductToDatabase(item) {
+  let uploadedURL = null;
+  let finalPhotoURL = item.photo || null;
+
+  try {
+    if (pendingPhotoBlob) {
+      uploadedURL = await uploadProductPhoto(pendingPhotoBlob);
+      finalPhotoURL = uploadedURL;
+    } else if (photoRemoved) {
+      finalPhotoURL = null;
+    }
+  } catch (error) {
+    return {data:null,error};
+  }
+
   const row = {
-    name: item.name,
-    price: item.price,
-    category: item.category,
-    availability: item.availability,
-    sizes: item.sizes,
-    description: item.description,
-    image_url: item.photo || null
+    name:item.name,
+    price:item.price,
+    category:item.category,
+    availability:item.availability,
+    sizes:item.sizes,
+    description:item.description,
+    image_url:finalPhotoURL
   };
 
   let result;
@@ -466,7 +547,7 @@ async function saveProductToDatabase(item) {
     result = await db
       .from("products")
       .update(row)
-      .eq("id", item.id)
+      .eq("id",item.id)
       .select()
       .single();
   } else {
@@ -477,32 +558,55 @@ async function saveProductToDatabase(item) {
       .single();
   }
 
+  if (result.error) {
+    if (uploadedURL) await deleteStoredPhoto(uploadedURL);
+    return result;
+  }
+
+  /* Delete previous image only after database save succeeds. */
+  if (item.photo && item.photo !== finalPhotoURL) {
+    await deleteStoredPhoto(item.photo);
+  }
+
   return result;
 }
 
-/* DATABASE: DELETE PRODUCT */
+/* DELETE PRODUCT */
 async function deleteProductFromDatabase(id) {
-  return await db.from("products").delete().eq("id", id);
+  const product = productCache.find(
+    p => String(p.id) === String(id)
+  );
+
+  const result = await db
+    .from("products")
+    .delete()
+    .eq("id",id);
+
+  if (!result.error && product && product.photo) {
+    await deleteStoredPhoto(product.photo);
+  }
+
+  return result;
 }
 
 /* PAGE NAVIGATION */
 function showPage(name) {
   document.querySelectorAll(".page").forEach(p => {
-    p.classList.toggle("hidden", p.id !== name);
+    p.classList.toggle("hidden",p.id !== name);
   });
 
   document.querySelectorAll(".tab").forEach(t => {
-    t.classList.toggle("active", t.dataset.page === name);
+    t.classList.toggle("active",t.dataset.page === name);
   });
 
   if (name === "products") renderList();
   if (name === "overview") renderStats();
 
-  window.scrollTo(0, 0);
+  window.scrollTo(0,0);
 }
 
 document.querySelectorAll(".tab").forEach(t => {
-  t.addEventListener("click", () => showPage(t.dataset.page));
+  t.addEventListener("click",() => showPage(t.dataset.page));
 });
 
 /* OVERVIEW */
@@ -510,12 +614,10 @@ function renderStats() {
   const p = productCache;
 
   $("statProducts").textContent = p.length;
-  $("statCategories").textContent = new Set(
-    p.map(x => x.category.trim().toLowerCase()).filter(Boolean)
-  ).size;
-  $("statAvailable").textContent = p.filter(
-    x => x.availability === "Available"
-  ).length;
+  $("statCategories").textContent =
+    new Set(p.map(x => x.category.trim().toLowerCase()).filter(Boolean)).size;
+  $("statAvailable").textContent =
+    p.filter(x => x.availability === "Available").length;
 }
 
 /* PRODUCT LIST */
@@ -524,7 +626,8 @@ function renderList() {
   root.innerHTML = "";
 
   if (!productCache.length) {
-    root.innerHTML = '<div class="empty">No products added yet. Tap “Add Product” to create your first product.</div>';
+    root.innerHTML =
+      '<div class="empty">No products added yet. Tap “Add Product” to create your first product.</div>';
     return;
   }
 
@@ -555,7 +658,7 @@ function renderList() {
       "₹" + p.price + " · " + p.category + " · " + p.availability +
       (p.sizes.length ? " · Sizes: " + p.sizes.join(", ") : "");
 
-    info.append(name, meta);
+    info.append(name,meta);
 
     const actions = document.createElement("div");
     actions.className = "pactions";
@@ -563,12 +666,13 @@ function renderList() {
     const edit = document.createElement("button");
     edit.className = "secondary";
     edit.textContent = "Edit";
-    edit.addEventListener("click", () => editProduct(p.id));
+    edit.addEventListener("click",() => editProduct(p.id));
 
     const del = document.createElement("button");
     del.className = "danger";
     del.textContent = "Delete";
-    del.addEventListener("click", async () => {
+
+    del.addEventListener("click",async () => {
       if (!confirm("Delete " + p.name + "? This will remove it from the database.")) return;
 
       del.disabled = true;
@@ -584,8 +688,8 @@ function renderList() {
       alert("Product deleted successfully.");
     });
 
-    actions.append(edit, del);
-    el.append(thumb, info, actions);
+    actions.append(edit,del);
+    el.append(thumb,info,actions);
     root.appendChild(el);
   });
 }
@@ -596,7 +700,7 @@ function render() {
 }
 
 /* SIZE CHECKBOXES */
-function buildSizeChecks(selected = []) {
+function buildSizeChecks(selected=[]) {
   $("sizeChecks").innerHTML = "";
 
   sizes.forEach(s => {
@@ -608,7 +712,7 @@ function buildSizeChecks(selected = []) {
     cb.value = s;
     cb.checked = selected.includes(s);
 
-    label.append(cb, document.createTextNode(s));
+    label.append(cb,document.createTextNode(s));
     $("sizeChecks").appendChild(label);
   });
 }
@@ -617,13 +721,20 @@ function buildSizeChecks(selected = []) {
 function resetForm() {
   $("productForm").reset();
   $("productId").value = "";
+
   currentPhoto = "";
+  pendingPhotoBlob = null;
+  photoRemoved = false;
+
   $("photoPreview").src = "";
   $("photoPreview").classList.add("hidden");
-  $("photoStatus").textContent = "JPG, PNG or WebP. Maximum 8 MB; image is resized before saving.";
+  $("photoStatus").textContent =
+    "JPG, PNG or WebP. Maximum 5 MB. Photo is resized before upload.";
+
   $("editorTitle").textContent = "Add Product";
   $("saveProductButton").textContent = "Save Product";
-  message("editorMessage", "");
+
+  message("editorMessage","");
   buildSizeChecks();
 }
 
@@ -659,18 +770,18 @@ function editProduct(id) {
   showPage("editor");
 }
 
-/* IMAGE RESIZE */
-$("productPhoto").addEventListener("change", e => {
-  const f = e.target.files[0];
-  if (!f) return;
+/* IMAGE RESIZE AND PREVIEW */
+$("productPhoto").addEventListener("change",e => {
+  const file = e.target.files[0];
+  if (!file) return;
 
-  if (f.size > 8 * 1024 * 1024) {
-    alert("Image must be 8 MB or smaller.");
+  if (file.size > 5 * 1024 * 1024) {
+    alert("Image must be 5 MB or smaller.");
     e.target.value = "";
     return;
   }
 
-  if (!["image/jpeg","image/png","image/webp"].includes(f.type)) {
+  if (!["image/jpeg","image/png","image/webp"].includes(file.type)) {
     alert("Choose JPG, PNG or WebP.");
     e.target.value = "";
     return;
@@ -683,85 +794,110 @@ $("productPhoto").addEventListener("change", e => {
 
     img.onload = () => {
       const canvas = document.createElement("canvas");
-      const max = 900;
-      const scale = Math.min(1, max / Math.max(img.width, img.height));
+      const max = 1200;
+      const scale = Math.min(1,max / Math.max(img.width,img.height));
 
       canvas.width = Math.round(img.width * scale);
       canvas.height = Math.round(img.height * scale);
 
-      canvas.getContext("2d").drawImage(
-        img, 0, 0, canvas.width, canvas.height
-      );
+      const ctx = canvas.getContext("2d");
+      ctx.drawImage(img,0,0,canvas.width,canvas.height);
 
-      currentPhoto = canvas.toDataURL("image/jpeg", .65);
-      $("photoPreview").src = currentPhoto;
-      $("photoPreview").classList.remove("hidden");
-      $("photoStatus").textContent = "Photo resized and ready to save.";
+      canvas.toBlob(blob => {
+        if (!blob) {
+          alert("Could not process this image.");
+          return;
+        }
+
+        pendingPhotoBlob = blob;
+        photoRemoved = false;
+
+        const previewURL = URL.createObjectURL(blob);
+        $("photoPreview").src = previewURL;
+        $("photoPreview").classList.remove("hidden");
+
+        $("photoStatus").textContent =
+          "Photo ready. It will upload to Supabase Storage when you save the product.";
+      },"image/jpeg",0.82);
     };
 
     img.onerror = () => alert("Could not read this image.");
     img.src = reader.result;
   };
 
-  reader.readAsDataURL(f);
+  reader.readAsDataURL(file);
 });
 
-$("removePhoto").addEventListener("click", () => {
+/* REMOVE PHOTO */
+$("removePhoto").addEventListener("click",() => {
+  pendingPhotoBlob = null;
   currentPhoto = "";
+  photoRemoved = true;
+
   $("productPhoto").value = "";
   $("photoPreview").src = "";
   $("photoPreview").classList.add("hidden");
-  $("photoStatus").textContent = "Photo removed. Save the product to apply this change.";
+
+  $("photoStatus").textContent =
+    "Photo marked for removal. Save the product to apply this change.";
 });
 
 /* SAVE / UPDATE PRODUCT */
-$("productForm").addEventListener("submit", async e => {
+$("productForm").addEventListener("submit",async e => {
   e.preventDefault();
 
   const item = {
-    id: $("productId").value || null,
-    name: $("productName").value.trim(),
-    price: Number($("productPrice").value),
-    category: $("productCategory").value.trim(),
-    availability: $("availability").value,
-    sizes: [...$("sizeChecks").querySelectorAll("input:checked")].map(x => x.value),
-    description: $("productDescription").value.trim(),
-    photo: currentPhoto
+    id:$("productId").value || null,
+    name:$("productName").value.trim(),
+    price:Number($("productPrice").value),
+    category:$("productCategory").value.trim(),
+    availability:$("availability").value,
+    sizes:[...$("sizeChecks").querySelectorAll("input:checked")].map(x => x.value),
+    description:$("productDescription").value.trim(),
+    photo:currentPhoto
   };
 
   if (!item.name || !item.category || item.price <= 0 || !Number.isFinite(item.price)) {
-    message("editorMessage", "Please complete all required fields correctly.", "error");
+    message("editorMessage","Please complete all required fields correctly.","error");
     return;
   }
 
   $("saveProductButton").disabled = true;
   $("saveProductButton").textContent = "Saving...";
-  message("editorMessage", "Saving product to Supabase...");
+  message("editorMessage","Saving product and uploading photo...");
 
-  const {data, error} = await saveProductToDatabase(item);
+  const {data,error} = await saveProductToDatabase(item);
 
   $("saveProductButton").disabled = false;
-  $("saveProductButton").textContent = item.id ? "Update Product" : "Save Product";
+  $("saveProductButton").textContent =
+    item.id ? "Update Product" : "Save Product";
 
   if (error) {
-    message("editorMessage", "Database error: " + error.message, "error");
+    message("editorMessage","Save failed: " + error.message,"error");
     return;
   }
+
+  pendingPhotoBlob = null;
+  photoRemoved = false;
 
   await loadProducts();
   resetForm();
   showPage("products");
+
   alert(item.id ? "Product updated successfully!" : "Product added successfully!");
 });
 
-$("cancelEdit").addEventListener("click", () => showPage("products"));
+$("cancelEdit").addEventListener("click",() => {
+  resetForm();
+  showPage("products");
+});
 
-$("overviewAdd").addEventListener("click", addProduct);
-$("productsAdd").addEventListener("click", addProduct);
-$("goProducts").addEventListener("click", () => showPage("products"));
+$("overviewAdd").addEventListener("click",addProduct);
+$("productsAdd").addEventListener("click",addProduct);
+$("goProducts").addEventListener("click",() => showPage("products"));
 
-$("refreshTop").addEventListener("click", loadProducts);
-$("refreshProducts").addEventListener("click", loadProducts);
+$("refreshTop").addEventListener("click",loadProducts);
+$("refreshProducts").addEventListener("click",loadProducts);
 
 /* SETTINGS */
 function settings() {
@@ -780,23 +916,23 @@ function loadSettings() {
   if (s.currency) $("currency").value = s.currency;
 }
 
-$("settingsForm").addEventListener("submit", e => {
+$("settingsForm").addEventListener("submit",e => {
   e.preventDefault();
 
   const s = {
-    name: $("storeName").value.trim(),
-    tagline: $("storeTagline").value.trim(),
-    contact: $("contact").value.trim(),
-    currency: $("currency").value
+    name:$("storeName").value.trim(),
+    tagline:$("storeTagline").value.trim(),
+    contact:$("contact").value.trim(),
+    currency:$("currency").value
   };
 
-  localStorage.setItem(SETTINGS_KEY, JSON.stringify(s));
-  message("settingsMessage", "Store settings saved successfully.", "success");
+  localStorage.setItem(SETTINGS_KEY,JSON.stringify(s));
+  message("settingsMessage","Store settings saved successfully.","success");
 });
 
 /* HTML ESCAPE */
 function escapeHTML(s) {
-  return String(s ?? "").replace(/[&<>"']/g, c => ({
+  return String(s ?? "").replace(/[&<>"']/g,c => ({
     "&":"&amp;",
     "<":"&lt;",
     ">":"&gt;",
@@ -819,7 +955,7 @@ function downloadCustomer() {
     <article class="item">
       <div class="pic">
         ${x.photo
-          ? `<img src="${x.photo}" alt="${escapeHTML(x.name)}">`
+          ? `<img src="${escapeHTML(x.photo)}" alt="${escapeHTML(x.name)}">`
           : "<span>Product</span>"}
       </div>
       <h3>${escapeHTML(x.name)}</h3>
@@ -885,7 +1021,7 @@ ${contact ? `<section class="contact">Contact: ${escapeHTML(contact)}</section>`
 </body>
 </html>`;
 
-  const blob = new Blob([customer], {type:"text/html"});
+  const blob = new Blob([customer],{type:"text/html"});
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
 
@@ -895,13 +1031,13 @@ ${contact ? `<section class="contact">Contact: ${escapeHTML(contact)}</section>`
   a.click();
   a.remove();
 
-  setTimeout(() => URL.revokeObjectURL(url), 1500);
+  setTimeout(() => URL.revokeObjectURL(url),1500);
 
   alert("Customer website downloaded. Upload this HTML file to your customer website repository to publish the update.");
 }
 
-$("downloadTop").addEventListener("click", downloadCustomer);
-$("downloadBottom").addEventListener("click", downloadCustomer);
+$("downloadTop").addEventListener("click",downloadCustomer);
+$("downloadBottom").addEventListener("click",downloadCustomer);
 
 /* INITIAL START */
 buildSizeChecks();
